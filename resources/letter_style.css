@@ -1,0 +1,73 @@
+/* For US/Canada roles, switch `size: A4` to `size: letter` */
+@page {
+  size: A4;
+  margin: 18mm 20mm 18mm 20mm;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 10pt;
+  line-height: 1.48;
+  color: #1a202c;
+  background: #ffffff;
+}
+
+.sender-bar {
+  border-bottom: 2px solid #1b365d;
+  padding-bottom: 8px;
+  margin-bottom: 18px;
+}
+
+.sender-name {
+  font-size: 16pt;
+  font-weight: 700;
+  color: #1b365d;
+}
+
+.sender-contact {
+  font-size: 8.8pt;
+  color: #4a5568;
+  margin-top: 2px;
+}
+
+.recipient {
+  font-size: 9.6pt;
+  color: #2d3748;
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+
+.date-line {
+  text-align: right;
+  font-size: 9.4pt;
+  color: #4a5568;
+  margin-bottom: 14px;
+}
+
+.subject {
+  font-size: 11pt;
+  font-weight: 700;
+  color: #1b365d;
+  margin-bottom: 14px;
+}
+
+p {
+  margin-bottom: 11px;
+  text-align: left;
+}
+
+.closing {
+  margin-top: 18px;
+}
+
+.signature {
+  margin-top: 20px;
+  font-weight: 700;
+  color: #1b365d;
+}

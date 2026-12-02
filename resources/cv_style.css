@@ -1,0 +1,187 @@
+/* For US/Canada roles, switch `size: A4` to `size: letter` */
+@page {
+  size: A4;
+  margin: 12mm 14mm 12mm 14mm;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 9.3pt;
+  line-height: 1.36;
+  color: #1a202c;
+  background: #ffffff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+a {
+  color: #1b365d;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.header {
+  border-bottom: 2px solid #1b365d;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+.header-name {
+  font-size: 20pt;
+  font-weight: 700;
+  color: #1b365d;
+  letter-spacing: 0.2px;
+  line-height: 1.15;
+}
+
+.header-headline {
+  font-size: 10pt;
+  font-weight: 600;
+  color: #2d3748;
+  margin-top: 2px;
+}
+
+.header-contact {
+  font-size: 8.6pt;
+  color: #4a5568;
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.header-meta {
+  font-size: 8.3pt;
+  color: #1b365d;
+  background-color: #f0f4f8;
+  border-left: 3px solid #1b365d;
+  padding: 4px 8px;
+  margin-top: 6px;
+}
+
+.section {
+  margin-bottom: 10px;
+}
+
+.section-title {
+  font-size: 10.2pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #1b365d;
+  border-bottom: 1.2px solid #cbd5e0;
+  padding-bottom: 2px;
+  margin-bottom: 6px;
+}
+
+.profile-text {
+  font-size: 9.2pt;
+  line-height: 1.4;
+  color: #2d3748;
+  text-align: left;
+}
+
+.entry {
+  margin-bottom: 7px;
+  break-inside: avoid;
+}
+
+.entry:last-child {
+  margin-bottom: 0;
+}
+
+.entry-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.entry-title {
+  font-weight: 700;
+  font-size: 9.5pt;
+  color: #1a202c;
+}
+
+.entry-org {
+  font-weight: 600;
+  color: #1b365d;
+}
+
+.entry-date {
+  font-size: 8.6pt;
+  font-weight: 600;
+  color: #4a5568;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.entry-sub {
+  font-size: 8.7pt;
+  color: #4a5568;
+  margin-top: 1px;
+  margin-bottom: 2px;
+}
+
+ul.bullets {
+  margin-top: 2px;
+  margin-left: 15px;
+}
+
+ul.bullets li {
+  margin-bottom: 2px;
+  line-height: 1.34;
+}
+
+.skill-grid {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.skill-row {
+  display: table-row;
+}
+
+.skill-label {
+  display: table-cell;
+  width: 180px;
+  font-weight: 700;
+  font-size: 8.9pt;
+  color: #1b365d;
+  padding: 2.5px 8px 2.5px 0;
+  vertical-align: top;
+}
+
+.skill-value {
+  display: table-cell;
+  font-size: 8.9pt;
+  color: #2d3748;
+  padding: 2.5px 0;
+  vertical-align: top;
+  line-height: 1.35;
+}
+
+.page-break {
+  page-break-before: always;
+  break-before: page;
+}
+
+.p2-running-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.2pt;
+  color: #718096;
+  border-bottom: 0.75px solid #e2e8f0;
+  padding-bottom: 3px;
+  margin-bottom: 9px;
+}
