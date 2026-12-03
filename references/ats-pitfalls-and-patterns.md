@@ -50,3 +50,22 @@ Field-tested failure modes and reliable fixes observed across enterprise and sta
   1. Check confirmation email signatures (`gmail readonly get <ID>`) and the live ATS job posting first — many postings list a direct recruiter/hiring contact name, phone number, or email.
   2. Use natural-language web queries including the company name, city, exact requisition ID or role title, and terms like `recruiter`, `talent acquisition`, or `hiring contact email phone`.
   3. **Zero Fabrication Rule:** Record verified details only. If an email, phone number, or LinkedIn URL cannot be verified, explicitly write `Not public`.
+
+## 10. Single-Writer Tracker & Parallel Tailor Isolation
+- **Symptom:** Allowing parallel Scouts, Tailors, ATS Appliers, and Recruiter OSINT workers to edit `tracker/job_tracker.md` concurrently, share `.edge_*_tmp` Chromium profile directories, or write into `<Artifact Directory Path>/browser_sandbox/uploads/` causes duplicate `#`/`ID` numbers, lost tracker rows, headless browser profile-lock failures, and cross-job PDF upload mix-ups.
+- **Fix:**
+  1. **Single-Writer Tracker Lock:** Only the Coordinator modifies `tracker/job_tracker.md`. Scouts, the Sequential ATS Applier, and Recruiter OSINT workers return structured updates to the Coordinator.
+  2. **Isolated Temp-Profile Rendering:** Parallel Tailors work strictly inside `applications/<ID>_<Company>/` and render PDFs exclusively through `scripts/render_pdf.py` (which creates an isolated `tempfile.TemporaryDirectory(prefix="render_pdf_")` per render) — never ad-hoc scripts using shared `.edge_*_tmp` folders.
+  3. **Zero Tailor Access to `uploads/`:** Tailors verify rendered PDFs via `read_file` inside `applications/<ID>_<Company>/` and never touch `<Artifact Directory Path>/browser_sandbox/uploads/`.
+
+## 11. Producer–Consumer Queue, Auto-Submit & Blocked-Tab Hygiene
+- **Symptom:** Waiting for all 5–10 parallel Tailors to finish before starting ATS submissions stalls the pipeline; conversely, leaving a CAPTCHA- or login-blocked tab open while starting the next job violates the One-Tab Rule and triggers Pattern 1 session collisions.
+- **Fix:**
+  1. **Immediate Streaming:** Each Tailor emits `TAILORED_READY` as soon as its PDFs pass `read_file` visual verification, feeding a single (`1x`) Sequential ATS Applier queue while remaining Tailors continue in parallel and Recruiter OSINT runs concurrently for already-submitted jobs.
+  2. **Auto-Submit When Unblocked:** Submit automatically whenever no login, CAPTCHA, or unconfirmed user-only question blocks the form.
+  3. **Blocked-Tab Hygiene:** In unattended/pipelined runs, if a portal hits a CAPTCHA, login, or unconfirmed-question gate, capture a screenshot of the gate, report `Needs User Action` (direct URL + exact blocker) to the Coordinator, and **close the blocked tab before popping the next queued job**.
+
+## 12. Token & Turn Optimization Patterns
+- **Deterministic Scout Pre-Filtering:** Dumping raw multi-kilobyte HTML/sitemap responses from aggregators into LLM context causes `>300K`-token context spikes. Parse, date-filter, and deduplicate against `seen_ids.json` in a Python scanner script first so Scouts consume only compact JSON digests (`<=6 KB`).
+- **Hot/Cold Tracker Separation:** Splitting closed/expired rows (`archive_closed.md`) and verbose contact directories (`recruiter_directory.md`) away from the active tracker (`job_tracker.md`) keeps every Coordinator read under one tool call (`<18 KB` vs `60 KB+`).
+- **Direct Single-Domain ATS Batching & CDP Fallback:** Navigating directly to underlying ATS domains avoids Pattern 2 cross-domain upload wipes, while 3-macro-step DOM inspection + batch filling cuts sequential browser turns from `40–65` down to `~8–14` per application. In headless background runs where built-in webview is unavailable, falling back to a standalone CDP browser script (`scripts/brave_cdp.py` or a CDP MCP) keeps Phase 3 unblocked and persists logins.

@@ -8,9 +8,9 @@ A universal, **PII-free**, cross-platform Antigravity skill for automating job d
 
 - **Zero Personal Data in the Skill:** All candidate identity, career history, work authorization, CVs, and trackers live in user-owned workspace folders (`profile/`, `tracker/`, `cv/`, `applications/`, `reports/`), making the skill safe to share or version-control publicly.
 - **First-Run Workspace Bootstrap:** Includes starter markdown and HTML/CSS templates in `resources/` so any user can initialize a clean workspace from scratch.
-- **Search-and-List First + Recency Ranking:** Scans configured boards, scores against a customizable Fit `1–5` rubric, sorts by Freshness Tier (`<1h` through `<21d`), and queues sequential `#` IDs before opening ATS forms.
-- **Deterministic HTML-to-PDF Tailoring:** Cross-platform `scripts/render_pdf.py` detects Chrome, Edge, or Chromium on Windows, macOS, and Linux to render pixel-accurate 1-page or 2-page resumes/CVs and 1-page cover letters.
-- **Conflict-Free Sequential ATS Protocol:** Eliminates shared-host cookie/session collisions (SAP SuccessFactors, Workday, iCIMS, Taleo, etc.), handles automatic browser upload-sandbox wipes across turns, replaces stale profile CVs, and triple-verifies submissions.
+- **Pipelined Multi-Agent Execution:** Runs deterministic Python pre-filtering (`scripts/scan_boards.py` + `seen_ids.json`) alongside 3 read-only scouts, a Single-Writer Coordinator maintaining a hot/cold tracker split (`job_tracker.md` + `archive_closed.md` + `recruiter_directory.md`), parallel `flash`-tier Tailors (up to 2 jobs/worker), direct single-domain ATS URL batching (with optional standalone CDP fallback), and concurrent Recruiter OSINT & outreach drafting.
+- **Deterministic HTML-to-PDF Tailoring:** Cross-platform `scripts/render_pdf.py` detects Chrome, Edge, or Chromium on Windows, macOS, and Linux using isolated temp profiles to render pixel-accurate 1-page or 2-page resumes/CVs and 1-page cover letters.
+- **Conflict-Free Sequential ATS Protocol:** Eliminates shared-host cookie/session collisions (SAP SuccessFactors, Workday, iCIMS, Taleo, etc.), handles automatic browser upload-sandbox wipes across turns, replaces stale profile CVs, auto-submits when unblocked, and closes blocked tabs cleanly before advancing.
 - **Honest Recruiter OSINT & Draft-Only Outreach:** Captures verified TA contacts without fabrication (`Not public` when unavailable) and prepares high-fit email drafts without ever auto-sending.
 
 ---
@@ -28,11 +28,18 @@ job-application-automation/
 ├── references/
 │   └── ats-pitfalls-and-patterns.md         # Multi-ATS session, upload, email-CLI, & OSINT playbook
 ├── scripts/
-│   └── render_pdf.py                        # Cross-platform headless Chrome/Edge/Chromium PDF renderer
+│   ├── render_pdf.py                        # Cross-platform headless Chrome/Edge/Chromium PDF renderer
+│   ├── scan_boards.py                       # Config-driven deterministic board scanner (RSS/Greenhouse/Lever/HTML)
+│   ├── sync_tracker_index.py                # Generates compact tracker/seen_ids.json deduplication index
+│   ├── brave_cdp.py                         # Cross-platform standalone CDP browser controller (One-Tab mode)
+│   └── brave_mcp_server.py                  # Pure-Python stdio MCP server wrapping brave_cdp.py
 └── resources/
     ├── application_vault.template.md        # Blank factual candidate profile template
     ├── target_criteria.template.md          # Blank roles, markets, commute tiers & Fit 1–5 rubric
-    ├── job_tracker.template.md              # Blank numbered pipeline & recruiter directory template
+    ├── board_sources.template.json          # Example board/RSS/ATS scanner config for scan_boards.py
+    ├── job_tracker.template.md              # Hot active pipeline tracker template
+    ├── archive_closed.template.md           # Cold archive template for closed/rejected/skipped jobs
+    ├── recruiter_directory.template.md      # Dedicated verified Recruiter & TA contact directory template
     ├── cv.template.html                     # Clean ATS-friendly starter HTML resume/CV
     ├── cv_style.css                         # Print-ready CSS (A4/Letter adaptable, 1p or 2p)
     ├── cover_letter.template.html           # Clean 1-page starter cover letter HTML
@@ -68,6 +75,20 @@ Copy `job-application-automation/` into your global Antigravity config skills di
 - **macOS / Linux:** `~/.gemini/config/skills/job-application-automation/`
 - **Windows:** `%USERPROFILE%\.gemini\config\skills\job-application-automation\`
 
+### Optional: Standalone CDP Browser MCP (`brave-cdp`)
+If you run headless/scheduled automations where the built-in webview is unavailable, you can register `scripts/brave_mcp_server.py` in your `mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "brave-cdp": {
+      "command": "python",
+      "args": ["/path/to/job-application-automation/scripts/brave_mcp_server.py"]
+    }
+  }
+}
+```
+
 ---
 
 ## Quick Start
@@ -89,6 +110,7 @@ tracker/
 cv/
 applications/
 reports/
+.brave_job_profile/
 *.pdf
 *.docx
 !AGENTS.md

@@ -1,0 +1,45 @@
+{
+  "filters": {
+    "include_title_regex": "(engineer|developer|analyst|scientist|intern|student|research)",
+    "exclude_title_regex": "(senior director|vp |sales representative|retail associate)",
+    "location_regex": "(remote|hybrid|your-target-city)",
+    "require_track_match": true
+  },
+  "tracks": {
+    "A": "(machine learning|ai|data science|python|llm)",
+    "B": "(simulation|cfd|fea|thermal|modeling|cad)",
+    "C": "(software|backend|platform|cloud|systems)"
+  },
+  "direct_ats_rules": [
+    {
+      "company_contains": "example corp",
+      "url_contains": "example-careers-wrapper.com",
+      "req_id_regex": "^\\d{4,6}$",
+      "template": "https://ats.example.com/career?company=EXAMPLE&job_req_id={req_id}"
+    }
+  ],
+  "sources": [
+    {
+      "scout": 1,
+      "type": "greenhouse",
+      "company": "Example Greenhouse Company",
+      "board_token": "example_board_token",
+      "enabled": false
+    },
+    {
+      "scout": 2,
+      "type": "lever",
+      "company": "Example Lever Company",
+      "site": "example-lever-site",
+      "enabled": false
+    },
+    {
+      "scout": 3,
+      "type": "rss",
+      "company": "Example Research Institute",
+      "url": "https://jobs.example.org/services/rss/job/?locale=en_US&keywords=Engineer",
+      "default_location": "On-site / Hybrid",
+      "enabled": false
+    }
+  ]
+}

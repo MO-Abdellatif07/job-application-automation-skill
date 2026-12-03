@@ -52,7 +52,12 @@ Single factual source of truth for filling job portals and tailoring resumes/cov
 
 ---
 
-## 6. Standard ATS Screening Answers
+## 6. Standard ATS Screening Answers & Portal Defaults
 - **Authorized to work in target country?** `[Yes / No — explain concisely]`
 - **Require visa sponsorship now or in future?** `[No / Yes — clarify timeline]`
+- **Language Proficiency Defaults:** `[e.g., English (C1/Fluent), Local Language (B2/Native)]`
+- **Salary / Hourly Rate Convention:** `[e.g., XX,XXX/yr gross or XX EUR/hr gross]`
+- **Earliest Start / Notice Period Rule:** `[e.g., Immediately / 2 weeks notice / Next semester]`
 - **How did you hear about us?** `[LinkedIn / Company Career Site / Job Board]`
+- **Known Direct ATS Tenant URLs (to avoid wrapper redirects):**
+  - `[Company Name]: https://ats-host.example.com/career?company=TENANT`
