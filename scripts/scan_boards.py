@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Universal, config-driven deterministic job board scanner across Scouts 1-3.
+"""Universal, config-driven deterministic job board scanner & preflight checker across Scouts 1-3.
 
-Parses RSS/Atom feeds, Greenhouse, Lever, Arbeitsagentur, and configurable HTML job listings
+Parses RSS/Atom feeds, Greenhouse, Lever, Personio XML, Arbeitsagentur, and configurable HTML job listings
 in Python, filters by freshness/title/location/tracks, deduplicates against tracker/seen_ids.json,
 and emits a compact JSON digest so LLM Scouts avoid reading large raw HTML/XML dumps.
+Also supports `--preflight <urls...>` to check posting liveness and emit Phase 3 routing hints before tailoring.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import html as html_mod
 import json
 from pathlib import Path
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -446,6 +448,166 @@ def scan_arbeitsagentur_source(
     return out
 
 
+DEFAULT_EXPIRED_BODY_RE = re.compile(
+    r"(has been filled|job is no longer available|no longer accepting applications|"
+    r"position has been filled|job posting has expired|this job is no longer|"
+    r"vacancy is closed|role has been filled|"
+    r"stelle ist nicht mehr verf|stelle wurde bereits besetzt|"
+    r"diese stelle ist leider nicht mehr|nicht mehr online|anzeige ist abgelaufen)",
+    re.I,
+)
+
+
+def classify_portal_route(url: str, routing_rules: list[dict] | None = None) -> dict:
+    """Return universal Phase 3 routing hints and shared-tenant keys from URL + optional config rules."""
+    u = (url or "").strip()
+    ul = u.lower()
+    parsed = urllib.parse.urlparse(u)
+    host = parsed.netloc.lower()
+    qs = urllib.parse.parse_qs(parsed.query)
+
+    for rule in routing_rules or []:
+        sub = (rule.get("url_contains") or "").lower()
+        if sub and sub in ul:
+            return {
+                "route": rule.get("route") or "browser",
+                "reason": rule.get("reason") or "configured_rule",
+                "shared_tenant": rule.get("shared_tenant") or "",
+            }
+
+    # Universal shared-tenant detection for common enterprise ATS platforms
+    if "successfactors." in host:
+        comp = (qs.get("company") or [""])[0]
+        return {
+            "route": "browser",
+            "reason": "standard",
+            "shared_tenant": f"successfactors:{comp}" if comp else host,
+        }
+    if ".myworkdayjobs.com" in host:
+        return {"route": "browser", "reason": "standard", "shared_tenant": host}
+    if ".jobs.personio." in host:
+        return {"route": "browser", "reason": "anti_bot_possible", "shared_tenant": ""}
+    if "my.salesforce-sites.com" in host:
+        return {"route": "cdp-applier", "reason": "cross_origin_upload_iframe", "shared_tenant": ""}
+
+    return {"route": "browser", "reason": "standard", "shared_tenant": ""}
+
+
+def preflight_urls(
+    urls: list[str],
+    routing_rules: list[dict] | None = None,
+    expired_re: re.Pattern[str] = DEFAULT_EXPIRED_BODY_RE,
+) -> list[dict]:
+    """Check job URLs for liveness/expiration and emit Phase 3 routing hints before Phase 2 tailoring."""
+    def check_one(url: str) -> dict:
+        routing = classify_portal_route(url, routing_rules)
+        hdrs = {"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9,de;q=0.8"}
+        req = urllib.request.Request(url, headers=hdrs)
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                status = getattr(resp, "status", 200)
+                final_url = resp.geturl()
+                body = resp.read(200_000).decode("utf-8", errors="replace")
+                final_routing = classify_portal_route(final_url, routing_rules)
+                if final_routing["route"] == "cdp-applier" or final_routing["shared_tenant"]:
+                    routing = final_routing
+                m_exp = expired_re.search(body)
+                if status in (404, 410) or m_exp:
+                    return {
+                        "url": url,
+                        "final_url": final_url,
+                        "status": status,
+                        "alive": False,
+                        "expired_match": m_exp.group(0) if m_exp else f"HTTP {status}",
+                        **routing,
+                    }
+                return {
+                    "url": url,
+                    "final_url": final_url,
+                    "status": status,
+                    "alive": True,
+                    "expired_match": "",
+                    **routing,
+                }
+        except urllib.error.HTTPError as exc:
+            alive = exc.code not in (404, 410)
+            return {
+                "url": url,
+                "final_url": url,
+                "status": exc.code,
+                "alive": alive,
+                "expired_match": f"HTTP {exc.code}" if not alive else "",
+                "note": f"HTTP {exc.code} (may require JS/browser)" if alive else "",
+                **routing,
+            }
+        except Exception as exc:
+            return {
+                "url": url,
+                "final_url": url,
+                "status": 0,
+                "alive": True,
+                "expired_match": "",
+                "note": f"Fetch warning: {exc}",
+                **routing,
+            }
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        return list(ex.map(check_one, urls))
+
+
+def scan_personio_xml_source(
+    src: dict,
+    days: int,
+    include_re: re.Pattern[str] | None,
+    exclude_re: re.Pattern[str] | None,
+    location_re: re.Pattern[str] | None,
+    track_patterns: list[tuple[str, re.Pattern[str]]],
+    require_track_match: bool,
+    ats_rules: list[dict],
+    errors: list[str],
+) -> list[dict]:
+    """Parse public Personio XML career feeds in Python to avoid multi-MB LLM dumps."""
+    out: list[dict] = []
+    company = src.get("company") or src.get("name") or "Personio"
+    url = src["url"]
+    try:
+        xml_s = http_get(url, timeout=15)
+        root = ET.fromstring(xml_s)
+        base_host = urllib.parse.urlparse(url).netloc or "Personio"
+        for pos in root.findall("position"):
+            title = (pos.findtext("name") or "").strip()
+            office = (pos.findtext("office") or "").strip()
+            add_offices = " ".join((o.text or "") for o in pos.findall(".//additionalOffices/office"))
+            loc_str = f"{office} {add_offices}".strip() or src.get("default_location", "")
+            pid = (pos.findtext("id") or "").strip()
+            apply_url = f"https://{base_host}/job/{pid}/apply" if pid else url
+            ok, trk = passes_filters(
+                title, loc_str, apply_url, include_re, exclude_re, location_re, track_patterns, require_track_match
+            )
+            if not ok:
+                continue
+            tier, age_d, posted_d = freshness_from_dt(parse_dt(pos.findtext("createdAt") or ""))
+            if age_d is not None and age_d > days:
+                continue
+            out.append(
+                {
+                    "title": title,
+                    "company": company,
+                    "req_id": pid,
+                    "location": office or loc_str or "See posting",
+                    "track": trk,
+                    "posted": posted_d,
+                    "freshness_tier": tier,
+                    "age_days": age_d,
+                    "source": base_host,
+                    "url": resolve_direct_ats_url(apply_url, company, pid, ats_rules),
+                }
+            )
+    except Exception as exc:
+        errors.append(f"PersonioXML({company}): {exc}")
+    return out
+
+
 def scan_html_regex_source(
     src: dict,
     include_re: re.Pattern[str] | None,
@@ -547,6 +709,10 @@ def run_source(
         return scan_arbeitsagentur_source(
             src, days, include_re, exclude_re, location_re, track_patterns, require_track_match, ats_rules, errors
         )
+    if stype == "personio_xml":
+        return scan_personio_xml_source(
+            src, days, include_re, exclude_re, location_re, track_patterns, require_track_match, ats_rules, errors
+        )
     if stype == "html_regex":
         return scan_html_regex_source(
             src, include_re, exclude_re, location_re, track_patterns, require_track_match, ats_rules, errors
@@ -556,7 +722,7 @@ def run_source(
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Universal config-driven deterministic job board scanner.")
+    ap = argparse.ArgumentParser(description="Universal config-driven deterministic job board scanner & preflight checker.")
     ap.add_argument("--workspace", default=None, help="Job-hunt workspace root directory.")
     ap.add_argument("--config", default=None, help="Path to board_sources.json config.")
     ap.add_argument("--scout", choices=["1", "2", "3", "all"], default="all")
@@ -564,11 +730,32 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seen", default=None, help="Path to tracker/seen_ids.json.")
     ap.add_argument("--limit", type=int, default=35)
     ap.add_argument("--out", default="")
+    ap.add_argument(
+        "--preflight",
+        nargs="+",
+        default=[],
+        help="Check one or more job URLs for expiration and emit Phase 3 routing hints.",
+    )
     args = ap.parse_args(argv)
 
     ws = resolve_workspace_root(args.workspace)
     config_path = Path(args.config).expanduser().resolve() if args.config else ws / "profile" / "board_sources.json"
     seen_path = Path(args.seen).expanduser().resolve() if args.seen else ws / "tracker" / "seen_ids.json"
+
+    if args.preflight:
+        routing_rules: list[dict] = []
+        if config_path.is_file():
+            cfg = json.loads(config_path.read_text(encoding="utf-8", errors="replace"))
+            routing_rules = cfg.get("portal_routing_rules") or []
+        res = {
+            "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "results": preflight_urls(args.preflight, routing_rules=routing_rules),
+        }
+        payload = json.dumps(res, indent=2, ensure_ascii=False)
+        if args.out:
+            Path(args.out).write_text(payload, encoding="utf-8")
+        print(payload)
+        return 0
 
     if not config_path.is_file():
         digest = {

@@ -18,6 +18,20 @@
       "template": "https://ats.example.com/career?company=EXAMPLE&job_req_id={req_id}"
     }
   ],
+  "portal_routing_rules": [
+    {
+      "url_contains": "recruiting.example-iframe-ats.com",
+      "route": "cdp-applier",
+      "reason": "cross_origin_upload_iframe",
+      "shared_tenant": ""
+    },
+    {
+      "url_contains": "jobs.example-enterprise.com",
+      "route": "browser",
+      "reason": "standard",
+      "shared_tenant": "jobs.example-enterprise.com"
+    }
+  ],
   "sources": [
     {
       "scout": 1,
@@ -31,6 +45,14 @@
       "type": "lever",
       "company": "Example Lever Company",
       "site": "example-lever-site",
+      "enabled": false
+    },
+    {
+      "scout": 2,
+      "type": "personio_xml",
+      "company": "Example Personio Company",
+      "url": "https://example-company.jobs.personio.de/xml",
+      "default_location": "Remote",
       "enabled": false
     },
     {
