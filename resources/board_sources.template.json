@@ -21,7 +21,7 @@
   "portal_routing_rules": [
     {
       "url_contains": "recruiting.example-iframe-ats.com",
-      "route": "cdp-applier",
+      "route": "browser",
       "reason": "cross_origin_upload_iframe",
       "shared_tenant": ""
     },
